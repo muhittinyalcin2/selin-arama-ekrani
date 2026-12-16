@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Selin Arama">
+<meta name="format-detection" content="telephone=no">
+<meta name="referrer" content="no-referrer">
+<title>Selin · Arama Ekranı</title>
+<style>
+/* Eski Safari (iPadOS 15) uyumlu: değişken yok, light-dark yok, :has yok. */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eeebe6;color:#171513;font:18px/1.45 -apple-system,"Helvetica Neue",Arial,sans-serif}
+a{color:#a8301a}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:920px;margin:0 auto;padding:0 16px 80px}
+.top{position:-webkit-sticky;position:sticky;top:0;z-index:5;background:#171513;color:#fff}
+.top .wrap{padding-bottom:0;display:flex;align-items:center;min-height:64px}
+.top h1{font-size:20px;margin:0;-webkit-box-flex:1;flex:1}
+.top small{display:block;font-size:14px;color:#c9c3bb;font-weight:400}
+.tbtn{background:#2e2a26;color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:48px;margin-left:8px;font-weight:600}
+.tabs{display:flex;background:#171513}
+.tabs .wrap{display:flex;padding-bottom:0;width:100%}
+.tab{-webkit-box-flex:1;flex:1;background:transparent;color:#c9c3bb;border:0;border-bottom:4px solid transparent;min-height:56px;font-weight:700;font-size:17px}
+.tab.on{color:#fff;border-bottom-color:#e0532f}
+.tab b{display:inline-block;min-width:26px;padding:0 6px;border-radius:13px;background:#e0532f;color:#fff;font-size:14px;margin-left:4px}
+h2{font-size:20px;margin:22px 0 10px}
+.stats{display:flex;margin:16px -6px 0}
+.stat{-webkit-box-flex:1;flex:1;background:#fff;border-radius:14px;margin:0 6px;padding:12px 14px}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat span{font-size:15px;color:#5e5852}
+.row{display:block;width:100%;text-align:left;background:#fff;border:1px solid #d6d0c8;border-radius:14px;padding:14px 16px;margin:0 0 10px;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
+.row:active{background:#f6f3ef}
+.row .nm{font-weight:700;font-size:19px}
+.row .mt{font-size:15px;color:#5e5852;margin-top:3px}
+.row .lc{font-size:15px;color:#3a3530;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-block;font-size:14px;font-weight:700;border-radius:8px;padding:2px 8px;margin-right:6px;background:#ece8e2;color:#3a3530}
+.pill.late{background:#a8301a;color:#fff}
+.pill.today{background:#e0532f;color:#fff}
+.pill.ok{background:#1f6b3a;color:#fff}
+.pill.warn{background:#f4d35e;color:#3a2e00}
+.empty{background:#fff;border-radius:14px;padding:18px;color:#5e5852}
+input[type=text],input[type=search],input[type=date],input[type=time],input[type=password],select,textarea{width:100%;background:#fff;border:1.5px solid #bdb6ad;border-radius:10px;padding:12px;min-height:52px;font-size:18px;-webkit-appearance:none;appearance:none}
+textarea{min-height:96px;resize:vertical}
+select{background-image:linear-gradient(45deg,transparent 50%,#555 50%),linear-gradient(135deg,#555 50%,transparent 50%);background-position:calc(100% - 22px) 22px,calc(100% - 16px) 22px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:40px}
+label{display:block;font-weight:700;font-size:16px;margin:14px 0 6px}
+.two{display:flex;margin:0 -6px}
+.two>div{-webkit-box-flex:1;flex:1;padding:0 6px}
+.three{display:flex;margin:0 -6px}
+.three>div{-webkit-box-flex:1;flex:1;padding:0 6px}
+.big{display:block;width:100%;border:0;border-radius:12px;min-height:60px;font-weight:800;font-size:20px;background:#a8301a;color:#fff;margin-top:18px}
+.big.sec{background:#fff;color:#171513;border:2px solid #171513}
+.big[disabled]{opacity:.5}
+.codes{display:-webkit-box;display:flex;flex-wrap:wrap;margin:0 -5px}
+.code{width:50%;padding:5px}
+.code button{display:block;width:100%;min-height:64px;border-radius:12px;border:2px solid #bdb6ad;background:#fff;font-weight:700;font-size:17px;padding:8px 10px;text-align:left}
+.code button.on{border-color:#a8301a;background:#a8301a;color:#fff}
+.code.full{width:100%}
+.code button.win{border-color:#1f6b3a;color:#1f6b3a}
+.code button.win.on{background:#1f6b3a;color:#fff}
+.panel{background:#fff;border:1px solid #d6d0c8;border-radius:14px;padding:16px;margin:14px 0}
+.banner{border-radius:12px;padding:14px 16px;margin:14px 0;font-weight:600}
+.banner.red{background:#a8301a;color:#fff}
+.banner.yel{background:#f4d35e;color:#3a2e00}
+.banner.grn{background:#e3f1e7;color:#1f6b3a}
+.phones a{display:inline-block;background:#171513;color:#fff;text-decoration:none;border-radius:10px;padding:10px 14px;margin:0 8px 8px 0;font-size:20px;font-weight:700}
+.back{background:transparent;color:#fff;border:0;min-height:48px;font-size:18px;font-weight:700;padding:0 12px 0 0}
+.cm{border-top:1px solid #e4dfd8;padding:10px 0;font-size:16px}
+.cm:first-child{border-top:0}
+.cm .d{color:#5e5852;font-size:14px}
+.desc{font-size:16px;word-wrap:break-word}
+.desc hr{border:0;border-top:1px solid #e4dfd8}
+.preview{background:#f6f3ef;border-radius:10px;padding:12px;font-size:15px;color:#3a3530;margin-top:12px;word-wrap:break-word}
+.toast{position:fixed;left:50%;bottom:24px;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#171513;color:#fff;border-radius:12px;padding:14px 20px;font-weight:700;z-index:20;max-width:90%;text-align:center}
+.toast.err{background:#a8301a}
+.hide{display:none!important}
+.muted{color:#5e5852;font-size:15px}
+.spin{padding:40px 0;text-align:center;color:#5e5852}
+details summary{font-weight:700;cursor:pointer;min-height:44px;line-height:44px}
+</style>
+</head>
+<body>
+<div id="app"><div class="spin">Yükleniyor…</div></div>
+<div id="toast" class="toast hide"></div>
+
+<script>
+/* ===== AYARLAR (gizli bilgi değil) =====
+   API_KEY: Trello Power-Up yönetim sayfasından alınan anahtar. Anahtar tek başına
+   işe yaramaz; tablette Trello girişiyle alınan token olmadan hiçbir veri okunamaz.
+   Token bu dosyada DEĞİL, sadece tabletin tarayıcısında (localStorage) durur. */
+var CONFIG = {
+  API_KEY: '9798f19c26d1a2f5cebb96628f1ead02',
+  BOARD_ID: '6b169143881a423c7565add9',
+  APP_NAME: 'Selin Arama Ekrani',
+  MAX_ATTEMPTS: 5
+};
+
+var API = 'https://api.trello.com/1';
+var S = {
+  key: '', token: '', me: null,
+  lists: [], listById: {}, L: {},
+  cards: [], cardById: {}, comments: {},
+  tab: 'bugun', q: '', openId: null, form: null, saving: false, loadedAt: null
+};
+
+/* ---------- yardımcılar ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function pad(n){ return n < 10 ? '0' + n : '' + n; }
+function ddmm(d){ return pad(d.getDate()) + '.' + pad(d.getMonth() + 1); }
+function hhmm(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function startOfDay(d){ var x = new Date(d.getTime()); x.setHours(0,0,0,0); return x; }
+function endOfDay(d){ var x = new Date(d.getTime()); x.setHours(23,59,59,999); return x; }
+function sameDay(a, b){ return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+function addBusinessDays(d, n){
+  var x = new Date(d.getTime());
+  while (n > 0){ x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; }
+  return x;
+}
+function addDays(d, n){ var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function addMonths(d, n){ var x = new Date(d.getTime()); x.setMonth(x.getMonth() + n); while (x.getDay() === 0 || x.getDay() === 6) x.setDate(x.getDate() + 1); return x; }
+function parseLocal(dateStr, timeStr){
+  if (!dateStr) return null;
+  var p = dateStr.split('-'), t = (timeStr || '10:00').split(':');
+  return new Date(+p[0], +p[1] - 1, +p[2], +t[0] || 0, +t[1] || 0, 0, 0);
+}
+var GUN = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+function niceDue(iso){
+  if (!iso) return '';
+  var d = new Date(iso), now = new Date();
+  if (sameDay(d, now)) return 'Bugün ' + hhmm(d);
+  if (sameDay(d, addDays(now, 1))) return 'Yarın ' + hhmm(d);
+  return ddmm(d) + ' ' + GUN[d.getDay()] + ' ' + hhmm(d);
+}
+function cardNo(c){ var m = /^(\d+)/.exec(c.name); return m ? parseInt(m[1], 10) : 999; }
+function shortName(c){ return c.name.replace(/\s+—\s+.*$/, ''); }
+
+function toast(msg, isErr){
+  var t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isErr ? ' err' : '');
+  clearTimeout(toast.h);
+  toast.h = setTimeout(function(){ t.className = 'toast hide'; }, isErr ? 6000 : 2800);
+}
+
+/* ---------- Trello API (XMLHttpRequest: eski Safari'de en sağlam yol) ---------- */
+function api(method, path, params){
+  return new Promise(function(resolve, reject){
+    var qs = 'key=' + encodeURIComponent(S.key) + '&token=' + encodeURIComponent(S.token);
+    var body = null;
+    var parts = [];
+    if (params){ for (var k in params){ if (params.hasOwnProperty(k)) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); } }
+    var url = API + path + (path.indexOf('?') >= 0 ? '&' : '?') + qs;
+    if (method === 'GET'){ if (parts.length) url += '&' + parts.join('&'); }
+    else body = parts.join('&');
+    var x = new XMLHttpRequest();
+    x.open(method, url, true);
+    if (body !== null) x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.timeout = 20000;
+    x.onload = function(){
+      if (x.status >= 200 && x.status < 300){
+        try { resolve(x.responseText ? JSON.parse(x.responseText) : null); } catch (e){ resolve(null); }
+      } else {
+        var e = new Error(x.status === 401 ? 'Trello girişi geçersiz ya da süresi doldu.' : ('Trello hatası (' + x.status + '): ' + (x.responseText || '').slice(0, 120)));
+        e.status = x.status; reject(e);
+      }
+    };
+    x.onerror = function(){ reject(new Error('İnternet bağlantısı yok ya da Trello\'ya ulaşılamadı.')); };
+    x.ontimeout = function(){ reject(new Error('Trello yanıt vermedi (zaman aşımı).')); };
+    x.send(body);
+  });
+}
+
+/* ---------- liste eşleştirme (isimden; id değişse de çalışır) ---------- */
+var LIST_KEYS = [
+  ['rehber', 'Rehber'], ['buhafta', 'Bu hafta'], ['havuz', 'Sonraki hafta'],
+  ['santral', 'Santral'], ['karar', 'Karar verici'], ['randevu', 'Randevu'],
+  ['bekle', 'Beklemede'], ['olumsuz', 'Olumsuz'], ['sor', 'Muhittin']
+];
+function mapLists(){
+  S.listById = {}; S.L = {};
+  for (var i = 0; i < S.lists.length; i++){
+    var l = S.lists[i]; S.listById[l.id] = l;
+    for (var j = 0; j < LIST_KEYS.length; j++){
+      if (!S.L[LIST_KEYS[j][0]] && l.name.toLowerCase().indexOf(LIST_KEYS[j][1].toLowerCase()) >= 0) S.L[LIST_KEYS[j][0]] = l.id;
+    }
+  }
+}
+function listName(id){ return S.listById[id] ? S.listById[id].name : ''; }
+
+/* ---------- sonuç kodları (board kurallarından) ---------- */
+var CODES = [
+  { t: 'Açmadı / meşgul', list: null, next: 'bd1', step: 'Ertesi gün farklı saatte tekrar ara' },
+  { t: 'Yanlış numara', list: null, next: 'bd1', step: 'Web / OSB rehberinden doğru numarayı bul' },
+  { t: 'Santral: isim ve dahili alındı', list: 'santral', next: 'bd1', step: 'İsmiyle ve dahilisiyle ara' },
+  { t: 'Santral / sekreter geçirmedi', list: 'santral', next: 'bd1', step: 'Farklı saat, farklı giriş dene; 3. denemede e-posta' },
+  { t: 'Kişi yok, geri ara denildi', list: 'santral', next: 'bd1', step: 'Söylenen gün ve saatte ara' },
+  { t: 'Karar verici: başka kişiye yönlendirdi', list: 'santral', next: 'bd1', step: 'Yönlendirilen kişiyi ara (“X Bey yönlendirdi” de)' },
+  { t: 'Karar verici: sonra ara', list: 'karar', next: 'd7', step: 'Söylenen tarihte ara' },
+  { t: 'Karar verici: e-posta / katalog istedi', list: 'karar', next: 'bd3', step: 'Bugün özet + randevu teklifi e-postası; 3 iş günü sonra ara' },
+  { t: 'Karar verici: ilgi yok', list: 'bekle', next: 'm3', step: '3 ay sonra tekrar dene' },
+  { t: 'Kesin ret / yanlış firma', list: 'olumsuz', next: 'none', step: 'Aranmayacak' },
+  { t: 'RANDEVU ALINDI', list: 'randevu', next: 'ask', step: 'Takvim daveti gönder, 1 gün önce teyit et', win: true }
+];
+function nextDate(kind){
+  var now = new Date(), d;
+  if (kind === 'bd1') d = addBusinessDays(now, 1);
+  else if (kind === 'bd3') d = addBusinessDays(now, 3);
+  else if (kind === 'd7') d = addBusinessDays(now, 5);
+  else if (kind === 'm3') d = addMonths(now, 3);
+  else return null;
+  d.setHours(10, 0, 0, 0);
+  return d;
+}
+
+/* ---------- Kişi satırı ---------- */
+var KISI_RE = /^Kişi:.*$/m;
+function readKisi(desc){
+  var m = KISI_RE.exec(desc || ''), r = { kisi: '', unvan: '', dahili: '' };
+  if (!m) return r;
+  var parts = m[0].split('·');
+  for (var i = 0; i < parts.length; i++){
+    var kv = parts[i].split(':'); if (kv.length < 2) continue;
+    var k = kv[0].trim().toLowerCase(), v = kv.slice(1).join(':').trim();
+    if (v === '—' || v === '-') v = '';
+    if (k === 'kişi') r.kisi = v; else if (k === 'unvan') r.unvan = v; else if (k === 'dahili') r.dahili = v;
+  }
+  return r;
+}
+function writeKisi(desc, k){
+  var line = 'Kişi: ' + (k.kisi || '—') + ' · Unvan: ' + (k.unvan || '—') + ' · Dahili: ' + (k.dahili || '—');
+  if (KISI_RE.test(desc || '')) return desc.replace(KISI_RE, line);
+  return (desc ? desc + '\n\n' : '') + line;
+}
+
+/* ---------- kart sınıflandırma ---------- */
+function isWorkList(id){ return id === S.L.buhafta || id === S.L.santral || id === S.L.karar || id === S.L.bekle; }
+function dueToday(c){
+  if (!c.due || c.dueComplete || !isWorkList(c.idList)) return false;
+  return new Date(c.due).getTime() <= endOfDay(new Date()).getTime();
+}
+function attempts(c){
+  var arr = S.comments[c.id] || [], n = 0;
+  for (var i = 0; i < arr.length; i++){ if (/^\d{2}\.\d{2}\s+\d{2}:\d{2}\s+·/.test(arr[i].text)) n++; }
+  return n;
+}
+function byDue(a, b){ return (a.due ? new Date(a.due).getTime() : 9e15) - (b.due ? new Date(b.due).getTime() : 9e15) || cardNo(a) - cardNo(b); }
+function byNo(a, b){ return cardNo(a) - cardNo(b); }
+
+function todayStats(){
+  var start = startOfDay(new Date()).getTime(), calls = 0, rdv = 0, dm = 0;
+  for (var id in S.comments){
+    if (!S.comments.hasOwnProperty(id)) continue;
+    var arr = S.comments[id];
+    for (var i = 0; i < arr.length; i++){
+      var c = arr[i];
+      if (new Date(c.date).getTime() < start) continue;
+      if (S.me && c.by !== S.me.id) continue;
+      if (!/^\d{2}\.\d{2}\s+\d{2}:\d{2}\s+·/.test(c.text)) continue;
+      calls++;
+      if (c.text.indexOf('RANDEVU ALINDI') >= 0) rdv++;
+      if (c.text.indexOf('Karar verici') >= 0 || c.text.indexOf('RANDEVU') >= 0) dm++;
+    }
+  }
+  return { calls: calls, rdv: rdv, dm: dm };
+}
+
+/* ---------- veri yükleme ---------- */
+function load(silent){
+  if (!silent) render('<div class="spin">Trello\'dan okunuyor…</div>');
+  var b = '/boards/' + CONFIG.BOARD_ID;
+  return Promise.all([
+    S.me ? Promise.resolve(S.me) : api('GET', '/members/me', { fields: 'fullName,username' }),
+    api('GET', b + '/lists', { filter: 'open', fields: 'name,pos' }),
+    api('GET', b + '/cards/open', { fields: 'name,desc,due,dueComplete,idList,pos,shortUrl,dateLastActivity' }),
+    api('GET', b + '/actions', { filter: 'commentCard', limit: '1000', fields: 'data,date,idMemberCreator', memberCreator_fields: 'fullName' })
+  ]).then(function(r){
+    S.me = r[0]; S.lists = r[1]; S.cards = r[2]; mapLists();
+    S.cardById = {}; for (var i = 0; i < S.cards.length; i++) S.cardById[S.cards[i].id] = S.cards[i];
+    S.comments = {};
+    var acts = r[3] || [];
+    for (var j = 0; j < acts.length; j++){
+      var a = acts[j]; if (!a.data || !a.data.card) continue;
+      var cid = a.data.card.id;
+      (S.comments[cid] = S.comments[cid] || []).push({ text: a.data.text || '', date: a.date, by: a.idMemberCreator, who: a.memberCreator ? a.memberCreator.fullName : '' });
+    }
+    S.loadedAt = new Date();
+    draw();
+  }).catch(function(e){
+    if (e.status === 401){ logout(); toast(e.message, true); return; }
+    if (silent){ toast(e.message, true); return; }
+    render('<div class="wrap"><div class="banner red">' + esc(e.message) + '</div><button class="big" onclick="load()">Tekrar dene</button></div>');
+  });
+}
+
+/* ---------- çizim ---------- */
+function render(html){ $('app').innerHTML = html; }
+
+function header(title, sub, backBtn){
+  return '<div class="top"><div class="wrap">' +
+    (backBtn ? '<button class="back" onclick="closeCard()">‹ Geri</button>' : '') +
+    '<h1>' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h1>' +
+    (backBtn ? '' : '<button class="tbtn" onclick="load()">Yenile</button><button class="tbtn" onclick="showSettings()">⚙︎</button>') +
+    '</div></div>';
+}
+
+function rowHtml(c, showList){
+  var pills = '';
+  if (c.due && !c.dueComplete){
+    var d = new Date(c.due), now = new Date();
+    var cls = d.getTime() < startOfDay(now).getTime() ? 'late' : (sameDay(d, now) ? 'today' : '');
+    if (c.idList === S.L.randevu) cls = 'ok';
+    pills += '<span class="pill ' + cls + '">' + (cls === 'late' ? 'Gecikti · ' : '') + esc(niceDue(c.due)) + '</span>';
+  }
+  if (c.name.indexOf('⚠') >= 0) pills += '<span class="pill warn">Pilot CRM\'de de var</span>';
+  var n = attempts(c);
+  if (n) pills += '<span class="pill">' + n + '/' + CONFIG.MAX_ATTEMPTS + ' deneme</span>';
+  if (showList) pills += '<span class="pill">' + esc(listName(c.idList)) + '</span>';
+  var arr = S.comments[c.id], last = arr && arr.length ? arr[0].text : '';
+  return '<button class="row" onclick="openCard(\'' + c.id + '\')">' +
+    '<div class="nm">' + esc(shortName(c)) + '</div>' +
+    (pills ? '<div class="mt">' + pills + '</div>' : '') +
+    (last ? '<div class="lc">Son: ' + esc(last) + '</div>' : '') + '</button>';
+}
+
+function rows(arr, showList, emptyMsg){
+  if (!arr.length) return '<div class="empty">' + esc(emptyMsg) + '</div>';
+  var h = ''; for (var i = 0; i < arr.length; i++) h += rowHtml(arr[i], showList); return h;
+}
+
+function tabsHtml(counts){
+  var t = [['bugun', 'Bugün', counts.bugun], ['takip', 'Takipte', counts.takip], ['randevu', 'Randevular', counts.randevu], ['tum', 'Tümü', 0]];
+  var h = '<div class="tabs"><div class="wrap">';
+  for (var i = 0; i < t.length; i++) h += '<button class="tab' + (S.tab === t[i][0] ? ' on' : '') + '" onclick="setTab(\'' + t[i][0] + '\')">' + t[i][1] + (t[i][2] ? '<b>' + t[i][2] + '</b>' : '') + '</button>';
+  return h + '</div></div>';
+}
+
+function draw(){
+  if (S.openId && S.cardById[S.openId]) return drawCard();
+  S.openId = null;
+  var cards = S.cards, cb = [], sira = [], takip = [], rdv = [];
+  for (var i = 0; i < cards.length; i++){
+    var c = cards[i];
+    if (dueToday(c)) cb.push(c);
+    else if (c.idList === S.L.buhafta) sira.push(c);
+    if (c.idList === S.L.santral || c.idList === S.L.karar) takip.push(c);
+    if (c.idList === S.L.randevu) rdv.push(c);
+  }
+  cb.sort(byDue); sira.sort(byNo); takip.sort(byDue); rdv.sort(byDue);
+  var st = todayStats();
+  var sub = (S.me ? S.me.fullName + ' · ' : '') + 'Güncellendi ' + hhmm(S.loadedAt);
+  var h = header('Arama Ekranı', sub) + tabsHtml({ bugun: cb.length, takip: takip.length, randevu: rdv.length }) + '<div class="wrap">';
+
+  if (S.tab === 'bugun'){
+    h += '<div class="stats"><div class="stat"><b>' + st.calls + '</b><span>bugünkü arama</span></div>' +
+      '<div class="stat"><b>' + st.dm + '</b><span>karar vericiyle</span></div>' +
+      '<div class="stat"><b>' + st.rdv + '</b><span>randevu</span></div></div>';
+    h += '<h2>1 · Bugün geri aranacaklar</h2>' + rows(cb, true, 'Bugün için geri arama yok.');
+    h += '<h2>2 · Sıradaki firmalar</h2>' + rows(sira, false, 'Bu hafta aranacak listesi boş. Muhittin Bey\'e haber ver.');
+  } else if (S.tab === 'takip'){
+    h += '<h2>Santral / takipte ve karar vericiyle konuşulanlar</h2><p class="muted">Tarihe göre sıralı. En üstteki en acil.</p>' + rows(takip, true, 'Takipte firma yok.');
+  } else if (S.tab === 'randevu'){
+    h += '<h2>Alınan randevular</h2><p class="muted">Her randevudan 1 gün önce teyit araması yap.</p>' + rows(rdv, false, 'Henüz randevu yok. İlkini sen alacaksın.');
+  } else {
+    h += '<label for="q">Firma ara</label><input id="q" type="search" placeholder="Firma adı ya da numara" value="' + esc(S.q) + '" oninput="S.q=this.value;drawSearch()" autocomplete="off">';
+    h += '<div id="sr"></div>';
+  }
+  render(h + '</div>');
+  if (S.tab === 'tum') drawSearch();
+}
+
+function drawSearch(){
+  var q = S.q.toLowerCase().trim(), h = '';
+  var order = ['buhafta', 'santral', 'karar', 'randevu', 'havuz', 'bekle', 'olumsuz', 'sor'];
+  for (var o = 0; o < order.length; o++){
+    var lid = S.L[order[o]]; if (!lid) continue;
+    var arr = [];
+    for (var i = 0; i < S.cards.length; i++){
+      var c = S.cards[i];
+      if (c.idList !== lid) continue;
+      if (q && c.name.toLowerCase().indexOf(q) < 0) continue;
+      arr.push(c);
+    }
+    if (!arr.length) continue;
+    arr.sort(byNo);
+    h += '<h2>' + esc(listName(lid)) + ' (' + arr.length + ')</h2>' + rows(arr, false, '');
+  }
+  $('sr').innerHTML = h || '<div class="empty">Eşleşen firma yok.</div>';
+}
+
+function setTab(t){ S.tab = t; S.openId = null; draw(); window.scrollTo(0, 0); }
+
+/* ---------- kart detayı ---------- */
+function openCard(id){
+  var c = S.cardById[id]; if (!c) return;
+  S.openId = id;
+  var k = readKisi(c.desc);
+  S.form = { code: -1, kim: k.kisi ? (k.kisi + (k.unvan ? ' (' + k.unvan + ')' : '')) : '', note: '', step: '', date: '', time: '10:00', list: c.idList, kisi: k.kisi, unvan: k.unvan, dahili: k.dahili };
+  drawCard(); window.scrollTo(0, 0);
+}
+function closeCard(){ S.openId = null; S.form = null; draw(); window.scrollTo(0, 0); }
+
+function mdLite(s){
+  var h = esc(s);
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  h = h.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  h = h.replace(/^---$/gm, '<hr>');
+  return h.replace(/\n/g, '<br>');
+}
+function field(desc, name){
+  var m = new RegExp('\\*\\*' + name + ':\\*\\*\\s*([^\\n]+)').exec(desc || '');
+  return m ? m[1].trim() : '';
+}
+function phones(desc){
+  var out = [], m = /☎️?\s*([^\n]+)/.exec(desc || '');
+  if (!m) return out;
+  var parts = m[1].split(/\s*\/\s*|\s*,\s*/);
+  for (var i = 0; i < parts.length; i++){ var p = parts[i].trim(); if (/\d{3}/.test(p)) out.push(p); }
+  return out;
+}
+
+function drawCard(){
+  var c = S.cardById[S.openId], f = S.form;
+  var locked = c.idList === S.L.sor || c.idList === S.L.rehber;
+  var h = header(shortName(c), listName(c.idList), true) + '<div class="wrap">';
+  if (c.idList === S.L.sor) h += '<div class="banner red">⛔ Bu firmayı aramadan önce Muhittin Bey\'e sor. Bu ekrandan sonuç girilemez.</div>';
+  if (c.name.indexOf('⚠') >= 0) h += '<div class="banner yel">⚠️ Bu firma Pilot CRM\'de de var (mail atılmış ya da sırada). Aramadan önce karttaki linke bak.</div>';
+  var n = attempts(c);
+  if (n >= CONFIG.MAX_ATTEMPTS - 1 && c.idList !== S.L.randevu && !locked) h += '<div class="banner yel">Bu firmaya ' + n + ' deneme yapıldı. Kural: en fazla ' + CONFIG.MAX_ATTEMPTS + '. Olmazsa “Karar verici: ilgi yok” ya da hedef listeyi Beklemede seç.</div>';
+
+  var uy = field(c.desc, 'Uyarı'), ki = field(c.desc, 'Kimi iste'), ac = field(c.desc, 'Açılışta kullan');
+  if (uy) h += '<div class="banner red">Dikkat: ' + esc(uy) + '</div>';
+  if (ki || ac) h += '<div class="panel">' + (ki ? '<div><b>Kimi iste:</b> ' + esc(ki) + '</div>' : '') + (ac ? '<div style="margin-top:6px"><b>Açılışta kullan:</b> ' + esc(ac) + '</div>' : '') + '</div>';
+  var ph = phones(c.desc);
+  if (ph.length){
+    h += '<div class="phones">';
+    for (var i = 0; i < ph.length; i++) h += '<a href="tel:' + esc(ph[i].replace(/[^\d+]/g, '')) + '">☎ ' + esc(ph[i]) + '</a>';
+    h += '</div>';
+  }
+  var k = readKisi(c.desc);
+  h += '<div class="muted">Kişi: <b>' + esc(k.kisi || '—') + '</b> · Unvan: <b>' + esc(k.unvan || '—') + '</b> · Dahili: <b>' + esc(k.dahili || '—') + '</b>' +
+    (c.due ? ' · Sonraki adım: <b>' + esc(niceDue(c.due)) + '</b>' : '') + '</div>';
+
+  if (!locked){
+    h += '<div class="panel"><h2 style="margin-top:0">Arama sonucunu gir</h2><div class="codes">';
+    for (var j = 0; j < CODES.length; j++){
+      var cd = CODES[j];
+      h += '<div class="code' + (cd.win ? ' full' : '') + '"><button class="' + (cd.win ? 'win' : '') + (f.code === j ? ' on' : '') + '" onclick="pickCode(' + j + ')">' + esc(cd.t) + '</button></div>';
+    }
+    h += '</div>';
+    if (f.code >= 0){
+      var isR = CODES[f.code].win;
+      h += '<label for="f_kim">Kiminle konuştun? (isim, unvan)</label><input id="f_kim" type="text" value="' + esc(f.kim) + '" oninput="S.form.kim=this.value;prev()" placeholder="Ör. Ayşe Hanım (santral)">';
+      h += '<label for="f_note">Ne konuşuldu?</label><textarea id="f_note" oninput="S.form.note=this.value;prev()" placeholder="Kısa not">' + esc(f.note) + '</textarea>';
+      h += '<label for="f_step">Sonraki adım</label><input id="f_step" type="text" value="' + esc(f.step) + '" oninput="S.form.step=this.value;prev()">';
+      h += '<div class="two"><div><label for="f_date">' + (isR ? 'Randevu tarihi' : 'Sonraki adım tarihi') + '</label><input id="f_date" type="date" value="' + esc(f.date) + '" onchange="S.form.date=this.value;prev()"></div>' +
+        '<div><label for="f_time">Saat</label><input id="f_time" type="time" value="' + esc(f.time) + '" onchange="S.form.time=this.value;prev()"></div></div>';
+      h += '<label for="f_list">Kart hangi listeye gitsin?</label><select id="f_list" onchange="S.form.list=this.value">';
+      var opts = ['buhafta', 'santral', 'karar', 'randevu', 'bekle', 'olumsuz'];
+      for (var o = 0; o < opts.length; o++){ var lid = S.L[opts[o]]; if (lid) h += '<option value="' + lid + '"' + (f.list === lid ? ' selected' : '') + '>' + esc(listName(lid)) + '</option>'; }
+      h += '</select>';
+      h += '<details' + (f.kisi || f.unvan || f.dahili ? '' : '') + '><summary>Kişi / unvan / dahili öğrendiysen güncelle</summary><div class="three">' +
+        '<div><label for="f_kisi">Kişi</label><input id="f_kisi" type="text" value="' + esc(f.kisi) + '" oninput="S.form.kisi=this.value"></div>' +
+        '<div><label for="f_unvan">Unvan</label><input id="f_unvan" type="text" value="' + esc(f.unvan) + '" oninput="S.form.unvan=this.value"></div>' +
+        '<div><label for="f_dahili">Dahili</label><input id="f_dahili" type="text" value="' + esc(f.dahili) + '" oninput="S.form.dahili=this.value"></div></div></details>';
+      if (isR && c.name.indexOf('⚠') >= 0) h += '<div class="banner yel">Bu firma Pilot CRM\'de de var: randevuyu Muhittin Bey\'e de haber ver.</div>';
+      h += '<div class="preview" id="pv"></div>';
+      h += '<button class="big" id="saveBtn" onclick="save()"' + (S.saving ? ' disabled' : '') + '>' + (S.saving ? 'Kaydediliyor…' : 'Trello\'ya kaydet') + '</button>';
+    }
+    h += '</div>';
+  }
+
+  var arr = S.comments[c.id] || [];
+  h += '<div class="panel"><h2 style="margin-top:0">Geçmiş (' + arr.length + ')</h2>';
+  if (!arr.length) h += '<div class="muted">Henüz arama kaydı yok.</div>';
+  for (var a = 0; a < arr.length; a++){
+    var dt = new Date(arr[a].date);
+    h += '<div class="cm"><div class="d">' + esc(ddmm(dt) + ' ' + hhmm(dt) + ' · ' + arr[a].who) + '</div>' + mdLite(arr[a].text) + '</div>';
+  }
+  h += '</div>';
+  h += '<div class="panel"><details' + (locked ? ' open' : '') + '><summary>Firma bilgisi ve araştırma notu</summary><div class="desc">' + mdLite(c.desc) + '</div></details>' +
+    '<p class="muted"><a href="' + esc(c.shortUrl) + '" target="_blank" rel="noopener">Kartı Trello\'da aç</a></p></div>';
+  render(h + '</div>');
+  if (f && f.code >= 0) prev();
+}
+
+function pickCode(j){
+  var f = S.form, c = S.cardById[S.openId], cd = CODES[j];
+  f.code = j;
+  f.step = cd.step;
+  f.list = cd.list ? S.L[cd.list] : (c.idList === S.L.havuz ? S.L.buhafta : c.idList);
+  var d = nextDate(cd.next);
+  f.date = d ? ymd(d) : '';
+  f.time = d ? hhmm(d) : (cd.win ? '' : '10:00');
+  drawCard();
+  var el = $('f_kim'); if (el && el.scrollIntoView) el.scrollIntoView(false);
+}
+
+function commentText(){
+  var f = S.form, now = new Date(), cd = CODES[f.code];
+  var d = parseLocal(f.date, f.time);
+  var step = (f.step || '').trim();
+  if (d && cd.win) step = 'Randevu ' + ddmm(d) + ' ' + GUN[d.getDay()] + ' ' + hhmm(d) + (step ? ' · ' + step : '');
+  else if (d) step += (step ? ' ' : '') + '(' + ddmm(d) + ' ' + hhmm(d) + ')';
+  var parts = [ddmm(now) + ' ' + hhmm(now), (f.kim || '').trim() || '—', cd.t];
+  if ((f.note || '').trim()) parts.push(f.note.trim().replace(/\s*\n\s*/g, ' '));
+  if (step) parts.push(step);
+  return parts.join(' · ');
+}
+function prev(){ var p = $('pv'); if (p) p.textContent = 'Trello\'ya yazılacak: ' + commentText(); }
+
+function save(){
+  var f = S.form, c = S.cardById[S.openId], cd = CODES[f.code];
+  if (S.saving) return;
+  if (cd.win && !f.date){ toast('Randevu tarihini seç.', true); return; }
+  var due = parseLocal(f.date, f.time);
+  var text = commentText();
+  var upd = { idList: f.list, due: due ? due.toISOString() : '', dueComplete: 'false' };
+  var oldK = readKisi(c.desc);
+  if (oldK.kisi !== f.kisi.trim() || oldK.unvan !== f.unvan.trim() || oldK.dahili !== f.dahili.trim()){
+    upd.desc = writeKisi(c.desc, { kisi: f.kisi.trim(), unvan: f.unvan.trim(), dahili: f.dahili.trim() });
+  }
+  if (f.list !== c.idList) upd.pos = 'top';
+  S.saving = true; drawCard();
+  api('POST', '/cards/' + c.id + '/actions/comments', { text: text }).then(function(){
+    return api('PUT', '/cards/' + c.id, upd);
+  }).then(function(nc){
+    S.saving = false;
+    if (nc){ c.idList = nc.idList; c.due = nc.due; c.desc = nc.desc; c.dueComplete = nc.dueComplete; }
+    (S.comments[c.id] = S.comments[c.id] || []).unshift({ text: text, date: new Date().toISOString(), by: S.me ? S.me.id : '', who: S.me ? S.me.fullName : '' });
+    toast(cd.win ? 'Randevu kaydedildi. Tebrikler!' : 'Kaydedildi: ' + shortName(c));
+    closeCard();
+    load(true);
+  }).catch(function(e){
+    S.saving = false; drawCard();
+    toast('Kaydedilemedi: ' + e.message + ' Notun duruyor, tekrar dene.', true);
+  });
+}
+
+/* ---------- kurulum / giriş ---------- */
+function storeGet(k){ try { return localStorage.getItem(k) || ''; } catch (e){ return ''; } }
+function storeSet(k, v){ try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e){} }
+
+function authUrl(){
+  var ret = location.href.split('#')[0];
+  return 'https://trello.com/1/authorize?expiration=never&scope=read,write&response_type=token&callback_method=fragment' +
+    '&name=' + encodeURIComponent(CONFIG.APP_NAME) + '&key=' + encodeURIComponent(S.key) + '&return_url=' + encodeURIComponent(ret);
+}
+
+function showLogin(){
+  var h = header('Arama Ekranı', 'Kurulum') + '<div class="wrap">';
+  h += '<div class="panel"><h2 style="margin-top:0">Trello hesabınla bağlan</h2>' +
+    '<p>Bu ekran Selin\'in arama board\'unu Trello\'dan okur ve sonuçları Trello\'ya yazar. Bir kere bağlanman yeterli; bağlantı sadece bu tablette saklanır.</p>';
+  if (S.key){
+    h += '<button class="big" onclick="location.href=authUrl()">Trello ile bağlan</button>';
+  }
+  h += '<details' + (S.key ? '' : ' open') + '><summary>Elle kurulum (anahtar ve token)</summary>' +
+    '<label for="s_key">API anahtarı</label><input id="s_key" type="text" autocapitalize="off" autocorrect="off" value="' + esc(S.key) + '">' +
+    '<label for="s_tok">Token</label><input id="s_tok" type="password" autocapitalize="off" autocorrect="off">' +
+    '<button class="big sec" onclick="manualLogin()">Kaydet ve bağlan</button></details></div>';
+  render(h + '</div>');
+}
+function manualLogin(){
+  var k = $('s_key').value.trim(), t = $('s_tok').value.trim();
+  if (!k || !t){ toast('Anahtar ve token gerekli.', true); return; }
+  S.key = k; S.token = t; storeSet('selin_key', k); storeSet('selin_token', t);
+  load();
+}
+function logout(){
+  S.token = ''; S.me = null; storeSet('selin_token', '');
+  showLogin();
+}
+function showSettings(){
+  var h = header('Ayarlar', '', false).replace('<button class="tbtn" onclick="showSettings()">⚙︎</button>', '') + '<div class="wrap">' +
+    '<div class="panel"><p>Bağlı hesap: <b>' + esc(S.me ? S.me.fullName : '—') + '</b></p>' +
+    '<p class="muted">Tablet kaybolursa: Trello\'da Ayarlar › Uygulamalar (trello.com/my/account) sayfasından “' + esc(CONFIG.APP_NAME) + '” erişimini iptal et.</p>' +
+    '<button class="big sec" onclick="draw()">Geri dön</button>' +
+    '<button class="big" onclick="logout()">Bu tabletten çıkış yap</button></div></div>';
+  render(h);
+}
+
+function init(){
+  S.key = CONFIG.API_KEY || storeGet('selin_key');
+  var m = /[#&]token=([0-9a-zA-Z]+)/.exec(location.hash || '');
+  if (m){
+    storeSet('selin_token', m[1]);
+    if (CONFIG.API_KEY) storeSet('selin_key', CONFIG.API_KEY);
+    if (history.replaceState) history.replaceState(null, '', location.href.split('#')[0]); else location.hash = '';
+  }
+  if (/[#&]error=/.test(location.hash || '')){ toast('Trello bağlantısı onaylanmadı.', true); }
+  S.token = storeGet('selin_token');
+  if (!S.key || !S.token) return showLogin();
+  load();
+  setInterval(function(){ if (!S.openId && !document.hidden) load(true); }, 5 * 60 * 1000);
+}
+init();
+</script>
+</body>
+</html>
