@@ -253,7 +253,7 @@ function byNo(a, b){ return cardNo(a) - cardNo(b); }
 function todayStats(){
   var start = startOfDay(new Date()).getTime(), calls = 0, rdv = 0, dm = 0;
   for (var id in S.comments){
-    if (!S.comments.hasOwnProperty(id)) continue;
+    if (!S.comments.hasOwnProperty(id) || !S.cardById[id]) continue; /* arşivli/silinmiş kartları sayma */
     var arr = S.comments[id];
     for (var i = 0; i < arr.length; i++){
       var c = arr[i];
