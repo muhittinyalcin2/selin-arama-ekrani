@@ -33,6 +33,13 @@ h2{font-size:20px;margin:22px 0 10px}
 .stat span{font-size:15px;color:#5e5852}
 .row{display:block;width:100%;text-align:left;background:#fff;border:1px solid #d6d0c8;border-radius:14px;padding:14px 16px;margin:0 0 10px;cursor:pointer;-webkit-tap-highlight-color:rgba(0,0,0,.08)}
 .row:active{background:#f6f3ef}
+.row{display:flex;align-items:center}
+.row .rb{-webkit-box-flex:1;flex:1;min-width:0}
+.sf{flex:none;width:96px;margin-right:14px;text-align:center;background:#171513;color:#fff;border-radius:10px;padding:6px 4px;line-height:1.15}
+.sf b{display:block;font-size:17px;word-wrap:break-word}
+.sf span{display:block;font-size:12px;color:#c9c3bb}
+.sf.unk{background:#ece8e2;color:#5e5852}
+.sf.unk span{color:#5e5852}
 .row .nm{font-weight:700;font-size:19px}
 .row .mt{font-size:15px;color:#5e5852;margin-top:3px}
 .row .lc{font-size:15px;color:#3a3530;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -78,6 +85,16 @@ label{display:block;font-weight:700;font-size:16px;margin:14px 0 6px}
 .hide{display:none!important}
 .muted{color:#5e5852;font-size:15px}
 .spin{padding:40px 0;text-align:center;color:#5e5852}
+h3{font-size:21px;margin:22px 0 8px}
+h4{font-size:18px;margin:16px 0 6px}
+.doc{font-size:17px}
+.doc p{margin:6px 0}
+.doc ul,.doc ol{padding-left:22px;margin:6px 0}
+.doc li{margin:6px 0}
+.doc blockquote{margin:8px 0;padding:10px 14px;background:#f6f3ef;border-left:5px solid #a8301a;border-radius:8px}
+.doc blockquote p{margin:3px 0}
+.bg{margin-top:8px;background:#f6f3ef;border-radius:10px;padding:10px 12px;font-size:16px}
+.lnk{background:none;border:0;color:#a8301a;text-decoration:underline;font-weight:700;padding:8px 0;min-height:44px;font-size:17px}
 details summary{font-weight:700;cursor:pointer;min-height:44px;line-height:44px}
 </style>
 </head>
@@ -94,7 +111,8 @@ var CONFIG = {
   API_KEY: '9798f19c26d1a2f5cebb96628f1ead02',
   BOARD_ID: '6b169143881a423c7565add9',
   APP_NAME: 'Selin Arama Ekrani',
-  MAX_ATTEMPTS: 5
+  MAX_ATTEMPTS: 3,
+  OKU_VERSION: '2026-12-24'
 };
 
 var API = 'https://api.trello.com/1';
@@ -121,7 +139,6 @@ function addBusinessDays(d, n){
   return x;
 }
 function addDays(d, n){ var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
-function addMonths(d, n){ var x = new Date(d.getTime()); x.setMonth(x.getMonth() + n); while (x.getDay() === 0 || x.getDay() === 6) x.setDate(x.getDate() + 1); return x; }
 function parseLocal(dateStr, timeStr){
   if (!dateStr) return null;
   var p = dateStr.split('-'), t = (timeStr || '10:00').split(':');
@@ -137,6 +154,16 @@ function niceDue(iso){
 }
 function cardNo(c){ var m = /^(\d+)/.exec(c.name); return m ? parseInt(m[1], 10) : 999; }
 function shortName(c){ return c.name.replace(/\s+—\s+.*$/, ''); }
+/* Kartın "👥 Çalışan:" satırı. Yoksa ya da bilinmiyorsa boş döner (tahmin yazılmaz). */
+function staff(c){
+  var m = /👥\s*Çalışan:\s*([^\n]+)/.exec(c.desc || '');
+  if (!m) return '';
+  if (/bilinmiyor|belirsiz|tahmin/i.test(m[1])) return '';
+  var v = m[1].split(';')[0].replace(/\([^)]*\)/g, '').replace(/yaklaşık\s*/i, '~').replace(/\s+/g, ' ').trim();
+  if (v.length > 11){ var n = /~?\d[\d+\-]*/.exec(v); v = n ? n[0] : ''; }
+  return v;
+}
+function cleanDesc(d){ return String(d || '').replace(/\s*Rehber:\s*https:\/\/claude\.ai\S*/g, ''); }
 
 function toast(msg, isErr){
   var t = $('toast');
@@ -178,7 +205,7 @@ function api(method, path, params){
 var LIST_KEYS = [
   ['rehber', 'Rehber'], ['buhafta', 'Bu hafta'], ['havuz', 'Sonraki hafta'],
   ['santral', 'Santral'], ['karar', 'Karar verici'], ['randevu', 'Randevu'],
-  ['bekle', 'Beklemede'], ['olumsuz', 'Olumsuz'], ['sor', 'Muhittin']
+  ['bekle', 'Beklemede'], ['olumsuz', 'Olumsuz'], ['sor', 'Muhittin'], ['kenar', 'Kenarda']
 ];
 function mapLists(){
   S.listById = {}; S.L = {};
@@ -193,24 +220,21 @@ function listName(id){ return S.listById[id] ? S.listById[id].name : ''; }
 
 /* ---------- sonuç kodları (board kurallarından) ---------- */
 var CODES = [
-  { t: 'Açmadı / meşgul', list: null, next: 'bd1', step: 'Ertesi gün farklı saatte tekrar ara' },
-  { t: 'Yanlış numara', list: null, next: 'bd1', step: 'Web / OSB rehberinden doğru numarayı bul' },
-  { t: 'Santral: isim ve dahili alındı', list: 'santral', next: 'bd1', step: 'İsmiyle ve dahilisiyle ara' },
-  { t: 'Santral / sekreter geçirmedi', list: 'santral', next: 'bd1', step: 'Farklı saat, farklı giriş dene; 3. denemede e-posta' },
-  { t: 'Kişi yok, geri ara denildi', list: 'santral', next: 'bd1', step: 'Söylenen gün ve saatte ara' },
-  { t: 'Karar verici: başka kişiye yönlendirdi', list: 'santral', next: 'bd1', step: 'Yönlendirilen kişiyi ara (“X Bey yönlendirdi” de)' },
-  { t: 'Karar verici: sonra ara', list: 'karar', next: 'd7', step: 'Söylenen tarihte ara' },
-  { t: 'Karar verici: e-posta / katalog istedi', list: 'karar', next: 'bd3', step: 'Bugün özet + randevu teklifi e-postası; 3 iş günü sonra ara' },
-  { t: 'Karar verici: ilgi yok', list: 'bekle', next: 'm3', step: '3 ay sonra tekrar dene' },
-  { t: 'Kesin ret / yanlış firma', list: 'olumsuz', next: 'none', step: 'Aranmayacak' },
-  { t: 'RANDEVU ALINDI', list: 'randevu', next: 'ask', step: 'Takvim daveti gönder, 1 gün önce teyit et', win: true }
+  { t: 'Ulaşılamadı (açan yok / müdür yok)', list: null, next: 'bd1', step: 'Ertesi iş günü farklı saatte ara', retry: true },
+  { t: 'Santral: ad, e-posta, saat alındı', list: 'santral', next: 'bd1', step: 'Müdürü adıyla iste, verilen saatte ara' },
+  { t: 'Yönlendirdi (ör. bakım müdürü)', list: 'santral', next: 'bd1', step: 'Yönlendirilen kişiyi adıyla ara, kimin yönlendirdiğini söyle' },
+  { t: 'Yanlış numara', list: null, next: 'bd1', step: 'Doğru numarayı bul' },
+  { t: 'Fabrika müdürü: saat verdi', list: 'karar', next: 'bd1', step: 'Tam o saatte ara, kişiyi adıyla iste' },
+  { t: 'Fabrika müdürü: mail istedi', list: 'karar', next: 'bd2', step: 'Maili aynı gün at, iki iş günü sonra ara', msg: 'Mail isteyene' },
+  { t: 'Programı var, memnun', list: 'bekle', next: 'none', step: 'Programın adını not al, aramayı bırak', note: 'Programın adı' },
+  { t: 'İstemiyor, aramayın dedi', list: 'olumsuz', next: 'none', step: 'Bir daha arama ve mail atma' },
+  { t: 'RANDEVU ALINDI', list: 'randevu', next: 'ask', step: 'Daveti hemen gönder, bir gün önce teyit et', win: true, msg: 'Randevu verene' }
 ];
 function nextDate(kind){
   var now = new Date(), d;
   if (kind === 'bd1') d = addBusinessDays(now, 1);
-  else if (kind === 'bd3') d = addBusinessDays(now, 3);
-  else if (kind === 'd7') d = addBusinessDays(now, 5);
-  else if (kind === 'm3') d = addMonths(now, 3);
+  else if (kind === 'bd2') d = addBusinessDays(now, 2);
+  else if (kind === 'd14') d = addBusinessDays(now, 10);
   else return null;
   d.setHours(10, 0, 0, 0);
   return d;
@@ -250,22 +274,28 @@ function attempts(c){
 function byDue(a, b){ return (a.due ? new Date(a.due).getTime() : 9e15) - (b.due ? new Date(b.due).getTime() : 9e15) || cardNo(a) - cardNo(b); }
 function byNo(a, b){ return cardNo(a) - cardNo(b); }
 
-function todayStats(){
-  var start = startOfDay(new Date()).getTime(), calls = 0, rdv = 0, dm = 0;
+function isCall(t){ return /^\d{2}\.\d{2}\s+\d{2}:\d{2}\s+·/.test(t); }
+function isDM(t){ return t.indexOf('Fabrika müdürü') >= 0 || t.indexOf('RANDEVU') >= 0 || t.indexOf('Karar verici') >= 0; }
+function weekStart(){ var d = startOfDay(new Date()); var wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return d; }
+/* Bugün: arama sayısı. Bu hafta: aranan FİRMA, müdürle konuşulan firma, randevu (cuma raporu). */
+function stats(){
+  var t0 = startOfDay(new Date()).getTime(), w0 = weekStart().getTime();
+  var r = { calls: 0, dm: 0, rdv: 0, wFirm: 0, wDm: 0, wRdv: 0 };
   for (var id in S.comments){
     if (!S.comments.hasOwnProperty(id) || !S.cardById[id]) continue; /* arşivli/silinmiş kartları sayma */
-    var arr = S.comments[id];
+    var arr = S.comments[id], f = false, fd = false;
     for (var i = 0; i < arr.length; i++){
-      var c = arr[i];
-      if (new Date(c.date).getTime() < start) continue;
+      var c = arr[i], tm = new Date(c.date).getTime();
+      if (tm < w0 || !isCall(c.text)) continue;
       if (S.me && c.by !== S.me.id) continue;
-      if (!/^\d{2}\.\d{2}\s+\d{2}:\d{2}\s+·/.test(c.text)) continue;
-      calls++;
-      if (c.text.indexOf('RANDEVU ALINDI') >= 0) rdv++;
-      if (c.text.indexOf('Karar verici') >= 0 || c.text.indexOf('RANDEVU') >= 0) dm++;
+      var dm = isDM(c.text), rv = c.text.indexOf('RANDEVU ALINDI') >= 0;
+      f = true; if (dm) fd = true; if (rv) r.wRdv++;
+      if (tm >= t0){ r.calls++; if (dm) r.dm++; if (rv) r.rdv++; }
     }
+    if (f) r.wFirm++;
+    if (fd) r.wDm++;
   }
-  return { calls: calls, rdv: rdv, dm: dm };
+  return r;
 }
 
 /* ---------- veri yükleme ---------- */
@@ -320,10 +350,12 @@ function rowHtml(c, showList){
   if (n) pills += '<span class="pill">' + n + '/' + CONFIG.MAX_ATTEMPTS + ' deneme</span>';
   if (showList) pills += '<span class="pill">' + esc(listName(c.idList)) + '</span>';
   var arr = S.comments[c.id], last = arr && arr.length ? arr[0].text : '';
+  var sf = staff(c);
   return '<button class="row" onclick="openCard(\'' + c.id + '\')">' +
+    '<div class="sf' + (sf ? '' : ' unk') + '"><b>' + esc(sf || '?') + '</b><span>' + (sf ? 'çalışan' : 'bilinmiyor') + '</span></div><div class="rb">' +
     '<div class="nm">' + esc(shortName(c)) + '</div>' +
     (pills ? '<div class="mt">' + pills + '</div>' : '') +
-    (last ? '<div class="lc">Son: ' + esc(last) + '</div>' : '') + '</button>';
+    (last ? '<div class="lc">Son: ' + esc(last) + '</div>' : '') + '</div></button>';
 }
 
 function rows(arr, showList, emptyMsg){
@@ -332,7 +364,7 @@ function rows(arr, showList, emptyMsg){
 }
 
 function tabsHtml(counts){
-  var t = [['bugun', 'Bugün', counts.bugun], ['takip', 'Takipte', counts.takip], ['randevu', 'Randevular', counts.randevu], ['tum', 'Tümü', 0]];
+  var t = [['oku', 'Önce oku', okuNew() ? 'Yeni' : 0], ['bugun', 'Bugün', counts.bugun], ['takip', 'Takipte', counts.takip], ['randevu', 'Randevular', counts.randevu], ['tum', 'Tümü', 0]];
   var h = '<div class="tabs"><div class="wrap">';
   for (var i = 0; i < t.length; i++) h += '<button class="tab' + (S.tab === t[i][0] ? ' on' : '') + '" onclick="setTab(\'' + t[i][0] + '\')">' + t[i][1] + (t[i][2] ? '<b>' + t[i][2] + '</b>' : '') + '</button>';
   return h + '</div></div>';
@@ -341,25 +373,32 @@ function tabsHtml(counts){
 function draw(){
   if (S.openId && S.cardById[S.openId]) return drawCard();
   S.openId = null;
-  var cards = S.cards, cb = [], sira = [], takip = [], rdv = [];
+  var cards = S.cards, cb = [], sira = [], havuz = [], takip = [], rdv = [];
   for (var i = 0; i < cards.length; i++){
     var c = cards[i];
     if (dueToday(c)) cb.push(c);
     else if (c.idList === S.L.buhafta) sira.push(c);
+    else if (c.idList === S.L.havuz) havuz.push(c);
     if (c.idList === S.L.santral || c.idList === S.L.karar) takip.push(c);
     if (c.idList === S.L.randevu) rdv.push(c);
   }
-  cb.sort(byDue); sira.sort(byNo); takip.sort(byDue); rdv.sort(byDue);
-  var st = todayStats();
+  cb.sort(byDue); sira.sort(byNo); havuz.sort(byNo); takip.sort(byDue); rdv.sort(byDue);
+  var st = stats();
   var sub = (S.me ? S.me.fullName + ' · ' : '') + 'Güncellendi ' + hhmm(S.loadedAt);
   var h = header('Arama Ekranı', sub) + tabsHtml({ bugun: cb.length, takip: takip.length, randevu: rdv.length }) + '<div class="wrap">';
 
   if (S.tab === 'bugun'){
     h += '<div class="stats"><div class="stat"><b>' + st.calls + '</b><span>bugünkü arama</span></div>' +
-      '<div class="stat"><b>' + st.dm + '</b><span>karar vericiyle</span></div>' +
-      '<div class="stat"><b>' + st.rdv + '</b><span>randevu</span></div></div>';
+      '<div class="stat"><b>' + st.dm + '</b><span>fabrika müdürüyle</span></div>' +
+      '<div class="stat"><b>' + st.rdv + '</b><span>randevu</span></div></div>' +
+      '<p class="muted" style="margin:8px 0 0">Bu hafta (cuma raporu): <b>' + st.wFirm + '</b> aranan firma · <b>' + st.wDm + '</b> konuşulan fabrika müdürü · <b>' + st.wRdv + '</b> randevu</p>';
     h += '<h2>1 · Bugün geri aranacaklar</h2>' + rows(cb, true, 'Bugün için geri arama yok.');
-    h += '<h2>2 · Sıradaki firmalar</h2>' + rows(sira, false, 'Bu hafta aranacak listesi boş. Muhittin Bey\'e haber ver.');
+    h += '<h2>2 · Sıradaki firmalar</h2>' + rows(sira, false, 'Bu hafta aranacak listesi bitti. Aşağıdaki havuzdan numara sırasıyla devam et.');
+    if (havuz.length) h += '<h2>3 · Sonra: havuz (' + havuz.length + ')</h2><p class="muted">Bu hafta aranacaklar bitince buradan, küçük numaradan başlayarak devam et.</p>' + rows(havuz, false, '');
+  } else if (S.tab === 'oku'){
+    var oc = okuCard();
+    if (!oc) h += '<div class="empty">Rehber kartı bulunamadı (📌 Rehber & Kurallar listesinde \u201c📘 Önce oku\u201d kartı). Muhittin Bey\'e haber ver.</div>';
+    else h += '<div class="panel doc">' + mdDoc(oc.desc.replace(/^Kaynak:.*$/m, '')) + '</div><button class="big" onclick="setTab(\'bugun\')">Okudum, aramalara geç</button>';
   } else if (S.tab === 'takip'){
     h += '<h2>Santral / takipte ve karar vericiyle konuşulanlar</h2><p class="muted">Tarihe göre sıralı. En üstteki en acil.</p>' + rows(takip, true, 'Takipte firma yok.');
   } else if (S.tab === 'randevu'){
@@ -374,7 +413,7 @@ function draw(){
 
 function drawSearch(){
   var q = S.q.toLowerCase().trim(), h = '';
-  var order = ['buhafta', 'santral', 'karar', 'randevu', 'havuz', 'bekle', 'olumsuz', 'sor'];
+  var order = ['buhafta', 'santral', 'karar', 'randevu', 'havuz', 'bekle', 'olumsuz', 'sor', 'kenar'];
   for (var o = 0; o < order.length; o++){
     var lid = S.L[order[o]]; if (!lid) continue;
     var arr = [];
@@ -391,7 +430,41 @@ function drawSearch(){
   $('sr').innerHTML = h || '<div class="empty">Eşleşen firma yok.</div>';
 }
 
-function setTab(t){ S.tab = t; S.openId = null; draw(); window.scrollTo(0, 0); }
+function setTab(t){ if (t === 'oku') storeSet('selin_oku', CONFIG.OKU_VERSION); S.tab = t; S.openId = null; draw(); window.scrollTo(0, 0); }
+function okuCard(){
+  for (var i = 0; i < S.cards.length; i++){ var c = S.cards[i]; if (c.idList === S.L.rehber && c.name.indexOf('📘') === 0) return c; }
+  return null;
+}
+function okuNew(){ return storeGet('selin_oku') !== CONFIG.OKU_VERSION; }
+/* Basit markdown: ## başlık, ### alt başlık, - madde, 1. madde, > alıntı, --- çizgi, **kalın**, link */
+function inl(s){
+  var h = esc(s);
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  return h.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function mdDoc(src){
+  var lines = String(src || '').split('\n'), h = '', mode = '';
+  function close(){ if (mode === 'ul') h += '</ul>'; else if (mode === 'ol') h += '</ol>'; else if (mode === 'q') h += '</blockquote>'; mode = ''; }
+  for (var i = 0; i < lines.length; i++){
+    var l = lines[i], m;
+    if ((m = /^###\s+(.*)/.exec(l))){ close(); h += '<h4>' + inl(m[1]) + '</h4>'; }
+    else if ((m = /^##\s+(.*)/.exec(l))){ close(); h += '<h3>' + inl(m[1]) + '</h3>'; }
+    else if (/^---\s*$/.test(l)){ close(); h += '<hr>'; }
+    else if ((m = /^-\s+(.*)/.exec(l))){ if (mode !== 'ul'){ close(); h += '<ul>'; mode = 'ul'; } h += '<li>' + inl(m[1]) + '</li>'; }
+    else if ((m = /^\d+\.\s+(.*)/.exec(l))){ if (mode !== 'ol'){ close(); h += '<ol>'; mode = 'ol'; } h += '<li>' + inl(m[1]) + '</li>'; }
+    else if ((m = /^>\s?(.*)/.exec(l))){ if (mode !== 'q'){ close(); h += '<blockquote>'; mode = 'q'; } h += '<p>' + inl(m[1]) + '</p>'; }
+    else if (/^\s*$/.test(l)){ close(); }
+    else { close(); h += '<p>' + inl(l) + '</p>'; }
+  }
+  close();
+  return h;
+}
+function okuSection(title){
+  var oc = okuCard(); if (!oc) return '';
+  var txt = oc.desc, i = txt.indexOf('### ' + title); if (i < 0) return '';
+  var rest = txt.slice(i + 4 + title.length), j = rest.search(/\n##/);
+  return j >= 0 ? rest.slice(0, j) : rest;
+}
 
 /* ---------- kart detayı ---------- */
 function openCard(id){
@@ -424,16 +497,22 @@ function phones(desc){
 
 function drawCard(){
   var c = S.cardById[S.openId], f = S.form;
-  var locked = c.idList === S.L.sor || c.idList === S.L.rehber;
+  var locked = c.idList === S.L.sor || c.idList === S.L.rehber || c.idList === S.L.kenar;
   var h = header(shortName(c), listName(c.idList), true) + '<div class="wrap">';
   if (c.idList === S.L.sor) h += '<div class="banner red">⛔ Bu firmayı aramadan önce Muhittin Bey\'e sor. Bu ekrandan sonuç girilemez.</div>';
+  if (c.idList === S.L.kenar) h += '<div class="banner yel">🗄 Bu kart eski tanışma planından, kenara alındı. Şimdilik aranmaz.</div>';
   if (c.name.indexOf('⚠') >= 0) h += '<div class="banner yel">⚠️ Bu firma Pilot CRM\'de de var (mail atılmış ya da sırada). Aramadan önce karttaki linke bak.</div>';
   var n = attempts(c);
-  if (n >= CONFIG.MAX_ATTEMPTS - 1 && c.idList !== S.L.randevu && !locked) h += '<div class="banner yel">Bu firmaya ' + n + ' deneme yapıldı. Kural: en fazla ' + CONFIG.MAX_ATTEMPTS + '. Olmazsa “Karar verici: ilgi yok” ya da hedef listeyi Beklemede seç.</div>';
+  if (n >= CONFIG.MAX_ATTEMPTS - 1 && c.idList !== S.L.randevu && !locked) h += '<div class="banner yel">Bu firmaya ' + n + ' deneme yapıldı. Kural: üç denemeden sonra iki hafta bekle. \u201cUlaşılamadı\u201d seçersen tarih kendiliğinden iki hafta sonraya gelir.</div>';
 
-  var uy = field(c.desc, 'Uyarı'), ki = field(c.desc, 'Kimi iste'), ac = field(c.desc, 'Açılışta kullan');
+  var uy = field(c.desc, 'Uyarı'), ki = field(c.desc, 'Kimi iste'), gm = field(c.desc, 'Bilinen GM / sahip');
+  var ap = (/\*\*(?:Arka plan|Araştırma notu)[^*]*:\*\*\s*([^\n]+)/.exec(c.desc || '') || [])[1] || '';
   if (uy) h += '<div class="banner red">Dikkat: ' + esc(uy) + '</div>';
-  if (ki || ac) h += '<div class="panel">' + (ki ? '<div><b>Kimi iste:</b> ' + esc(ki) + '</div>' : '') + (ac ? '<div style="margin-top:6px"><b>Açılışta kullan:</b> ' + esc(ac) + '</div>' : '') + '</div>';
+  h += '<div class="panel"><div><b>Hedef:</b> Muhittin Bey\'in fabrikaya yarım saatlik ziyareti için gün ve saat. İki seçenek öner, 5 Ocak ve sonrası.</div>' +
+    (ki ? '<div style="margin-top:6px"><b>Kimi iste:</b> ' + esc(ki) + '</div>' : '') +
+    (gm ? '<div style="margin-top:6px"><b>Bilinen GM / sahip:</b> ' + esc(gm) + '</div>' : '') +
+    (ap ? '<div class="bg"><b>Arka plan, sadece senin için. Telefonda söyleme:</b> ' + esc(ap) + '</div>' : '') +
+    '<div style="margin-top:8px"><button class="lnk" onclick="setTab(\'oku\')">Santral ve müdür cümleleri, itirazlar: Önce oku</button></div></div>';
   var ph = phones(c.desc);
   if (ph.length){
     h += '<div class="phones">';
@@ -441,6 +520,7 @@ function drawCard(){
     h += '</div>';
   }
   var k = readKisi(c.desc);
+  h += '<div class="muted">Çalışan: <b>' + esc(staff(c) || 'bilinmiyor') + '</b></div>';
   h += '<div class="muted">Kişi: <b>' + esc(k.kisi || '—') + '</b> · Unvan: <b>' + esc(k.unvan || '—') + '</b> · Dahili: <b>' + esc(k.dahili || '—') + '</b>' +
     (c.due ? ' · Sonraki adım: <b>' + esc(niceDue(c.due)) + '</b>' : '') + '</div>';
 
@@ -454,9 +534,9 @@ function drawCard(){
     if (f.code >= 0){
       var isR = CODES[f.code].win;
       h += '<label for="f_kim">Kiminle konuştun? (isim, unvan)</label><input id="f_kim" type="text" value="' + esc(f.kim) + '" oninput="S.form.kim=this.value;prev()" placeholder="Ör. Ayşe Hanım (santral)">';
-      h += '<label for="f_note">Ne konuşuldu?</label><textarea id="f_note" oninput="S.form.note=this.value;prev()" placeholder="Kısa not">' + esc(f.note) + '</textarea>';
+      h += '<label for="f_note">' + (CODES[f.code].note ? esc(CODES[f.code].note) : 'Ne konuşuldu?') + '</label><textarea id="f_note" oninput="S.form.note=this.value;prev()" placeholder="Kısa not">' + esc(f.note) + '</textarea>';
       h += '<label for="f_step">Sonraki adım</label><input id="f_step" type="text" value="' + esc(f.step) + '" oninput="S.form.step=this.value;prev()">';
-      h += '<div class="two"><div><label for="f_date">' + (isR ? 'Randevu tarihi' : 'Sonraki adım tarihi') + '</label><input id="f_date" type="date" value="' + esc(f.date) + '" onchange="S.form.date=this.value;prev()"></div>' +
+      h += '<div class="two"><div><label for="f_date">' + (isR ? 'Randevu tarihi' : 'Sonraki adım tarihi') + '</label><input id="f_date" type="date" value="' + esc(f.date) + '" onchange="S.form.date=this.value;drawCard()"></div>' +
         '<div><label for="f_time">Saat</label><input id="f_time" type="time" value="' + esc(f.time) + '" onchange="S.form.time=this.value;prev()"></div></div>';
       h += '<label for="f_list">Kart hangi listeye gitsin?</label><select id="f_list" onchange="S.form.list=this.value">';
       var opts = ['buhafta', 'santral', 'karar', 'randevu', 'bekle', 'olumsuz'];
@@ -466,6 +546,10 @@ function drawCard(){
         '<div><label for="f_kisi">Kişi</label><input id="f_kisi" type="text" value="' + esc(f.kisi) + '" oninput="S.form.kisi=this.value"></div>' +
         '<div><label for="f_unvan">Unvan</label><input id="f_unvan" type="text" value="' + esc(f.unvan) + '" oninput="S.form.unvan=this.value"></div>' +
         '<div><label for="f_dahili">Dahili</label><input id="f_dahili" type="text" value="' + esc(f.dahili) + '" oninput="S.form.dahili=this.value"></div></div></details>';
+      if (isR && f.date && f.date < '2027-01-05') h += '<div class="banner yel">Rehber: randevuları 5 Ocak ve sonrasına öner. Müdür daha erken bir gün verdiyse sorun yok.</div>';
+      var msgT = CODES[f.code].msg ? okuSection(CODES[f.code].msg) : '';
+      if (msgT) h += '<details><summary>Hazır mesaj: ' + esc(CODES[f.code].msg) + '</summary><div class="doc">' + mdDoc(msgT) + '</div></details>';
+      h += '<p class="muted">Fiyat, sözleşme ya da teknik ayrıntı istediyse aynı gün Muhittin Bey\'e ilet.</p>';
       if (isR && c.name.indexOf('⚠') >= 0) h += '<div class="banner yel">Bu firma Pilot CRM\'de de var: randevuyu Muhittin Bey\'e de haber ver.</div>';
       h += '<div class="preview" id="pv"></div>';
       h += '<button class="big" id="saveBtn" onclick="save()"' + (S.saving ? ' disabled' : '') + '>' + (S.saving ? 'Kaydediliyor…' : 'Trello\'ya kaydet') + '</button>';
@@ -481,7 +565,7 @@ function drawCard(){
     h += '<div class="cm"><div class="d">' + esc(ddmm(dt) + ' ' + hhmm(dt) + ' · ' + arr[a].who) + '</div>' + mdLite(arr[a].text) + '</div>';
   }
   h += '</div>';
-  h += '<div class="panel"><details' + (locked ? ' open' : '') + '><summary>Firma bilgisi ve araştırma notu</summary><div class="desc">' + mdLite(c.desc) + '</div></details>' +
+  h += '<div class="panel"><details' + (locked ? ' open' : '') + '><summary>Firma bilgisi (kartın tamamı)</summary><div class="desc">' + mdLite(cleanDesc(c.desc)) + '</div></details>' +
     '<p class="muted"><a href="' + esc(c.shortUrl) + '" target="_blank" rel="noopener">Kartı Trello\'da aç</a></p></div>';
   render(h + '</div>');
   if (f && f.code >= 0) prev();
@@ -492,7 +576,9 @@ function pickCode(j){
   f.code = j;
   f.step = cd.step;
   f.list = cd.list ? S.L[cd.list] : (c.idList === S.L.havuz ? S.L.buhafta : c.idList);
-  var d = nextDate(cd.next);
+  var late = cd.retry && attempts(c) >= CONFIG.MAX_ATTEMPTS - 1;
+  var d = nextDate(late ? 'd14' : cd.next);
+  if (late) f.step = 'Üç deneme doldu: iki hafta sonra tekrar ara';
   f.date = d ? ymd(d) : '';
   f.time = d ? hhmm(d) : (cd.win ? '' : '10:00');
   drawCard();
@@ -567,6 +653,7 @@ function manualLogin(){
   var k = $('s_key').value.trim(), t = $('s_tok').value.trim();
   if (!k || !t){ toast('Anahtar ve token gerekli.', true); return; }
   S.key = k; S.token = t; storeSet('selin_key', k); storeSet('selin_token', t);
+  if (okuNew()) S.tab = 'oku';
   load();
 }
 function logout(){
@@ -593,6 +680,7 @@ function init(){
   if (/[#&]error=/.test(location.hash || '')){ toast('Trello bağlantısı onaylanmadı.', true); }
   S.token = storeGet('selin_token');
   if (!S.key || !S.token) return showLogin();
+  if (okuNew()) S.tab = 'oku';
   load();
   setInterval(function(){ if (!S.openId && !document.hidden) load(true); }, 5 * 60 * 1000);
 }
