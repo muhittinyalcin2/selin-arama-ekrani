@@ -35,6 +35,13 @@ h2{font-size:20px;margin:22px 0 10px}
 .row:active{background:#f6f3ef}
 .row{display:flex;align-items:center}
 .row .rb{-webkit-box-flex:1;flex:1;min-width:0}
+.rw{display:flex;align-items:stretch;margin:0 0 10px}
+.rw .row{margin:0;-webkit-box-flex:1;flex:1;min-width:0}
+.web{flex:none;width:84px;margin-left:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#fff;border:1px solid #d6d0c8;border-radius:14px;color:#171513;text-decoration:none;font-weight:700;font-size:15px;line-height:1.2;padding:6px 4px}
+.web:active{background:#f6f3ef}
+.web i{display:block;font-style:normal;font-size:24px;margin-bottom:2px}
+.web.none{color:#9a948d;font-weight:400}
+.weblink{display:inline-block;background:#fff;border:1px solid #171513;color:#171513;text-decoration:none;border-radius:10px;padding:10px 14px;margin:0 8px 8px 0;font-size:18px;font-weight:700}
 .sf{flex:none;width:96px;margin-right:14px;text-align:center;background:#171513;color:#fff;border-radius:10px;padding:6px 4px;line-height:1.15}
 .sf b{display:block;font-size:17px;word-wrap:break-word}
 .sf span{display:block;font-size:12px;color:#c9c3bb}
@@ -163,6 +170,15 @@ function staff(c){
   if (v.length > 11){ var n = /~?\d[\d+\-]*/.exec(v); v = n ? n[0] : ''; }
   return v;
 }
+/* Kartın "🌐" satırındaki web sitesi. Tam adres (https://...) döner, yoksa boş. */
+function site(c){
+  var m = /🌐\s*([^\s·\n]+)/.exec((c && c.desc) || '');
+  if (!m) return '';
+  var u = m[1].replace(/[.,;]+$/, '');
+  if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
+  return u;
+}
+function siteLabel(u){ return u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, ''); }
 function cleanDesc(d){ return String(d || '').replace(/\s*Rehber:\s*https:\/\/claude\.ai\S*/g, ''); }
 
 function toast(msg, isErr){
@@ -351,11 +367,13 @@ function rowHtml(c, showList){
   if (showList) pills += '<span class="pill">' + esc(listName(c.idList)) + '</span>';
   var arr = S.comments[c.id], last = arr && arr.length ? arr[0].text : '';
   var sf = staff(c);
-  return '<button class="row" onclick="openCard(\'' + c.id + '\')">' +
+  var w = site(c);
+  return '<div class="rw"><button class="row" onclick="openCard(\'' + c.id + '\')">' +
     '<div class="sf' + (sf ? '' : ' unk') + '"><b>' + esc(sf || '?') + '</b><span>' + (sf ? 'çalışan' : 'bilinmiyor') + '</span></div><div class="rb">' +
     '<div class="nm">' + esc(shortName(c)) + '</div>' +
     (pills ? '<div class="mt">' + pills + '</div>' : '') +
-    (last ? '<div class="lc">Son: ' + esc(last) + '</div>' : '') + '</div></button>';
+    (last ? '<div class="lc">Son: ' + esc(last) + '</div>' : '') + '</div></button>' +
+    (w ? '<a class="web" href="' + esc(w) + '" target="_blank" rel="noopener"><i>🌐</i>Site</a>' : '<span class="web none">Site yok</span>') + '</div>';
 }
 
 function rows(arr, showList, emptyMsg){
@@ -519,6 +537,8 @@ function drawCard(){
     for (var i = 0; i < ph.length; i++) h += '<a href="tel:' + esc(ph[i].replace(/[^\d+]/g, '')) + '">☎ ' + esc(ph[i]) + '</a>';
     h += '</div>';
   }
+  var ws = site(c);
+  if (ws) h += '<div><a class="weblink" href="' + esc(ws) + '" target="_blank" rel="noopener">🌐 ' + esc(siteLabel(ws)) + ' (yeni sekmede açılır)</a></div>';
   var k = readKisi(c.desc);
   h += '<div class="muted">Çalışan: <b>' + esc(staff(c) || 'bilinmiyor') + '</b></div>';
   h += '<div class="muted">Kişi: <b>' + esc(k.kisi || '—') + '</b> · Unvan: <b>' + esc(k.unvan || '—') + '</b> · Dahili: <b>' + esc(k.dahili || '—') + '</b>' +
