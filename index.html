@@ -102,6 +102,24 @@ h4{font-size:18px;margin:16px 0 6px}
 .doc blockquote p{margin:3px 0}
 .bg{margin-top:8px;background:#f6f3ef;border-radius:10px;padding:10px 12px;font-size:16px}
 .lnk{background:none;border:0;color:#a8301a;text-decoration:underline;font-weight:700;padding:8px 0;min-height:44px;font-size:17px}
+.calnav{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+.calnav b{font-size:19px}
+.tbtn2{background:#fff;border:2px solid #171513;border-radius:10px;min-height:48px;padding:0 16px;font-weight:700;font-size:16px}
+.tbtn2[disabled]{opacity:.35}
+.cal{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed}
+.cal th{font-size:15px;font-weight:700;text-align:center;padding:4px 0}
+.cal th small{display:block;font-weight:400;color:#5e5852;font-size:13px}
+.cal th.tm{width:58px;text-align:right;padding-right:6px}
+.slot{display:block;width:100%;min-height:62px;border-radius:10px;background:#fff;font-weight:700;font-size:15px;padding:4px;line-height:1.15;word-wrap:break-word}
+.slot small{display:block;font-weight:400;font-size:12px;margin-top:2px}
+.slot.bos{border:2px solid #1f6b3a;color:#1f6b3a}
+.slot.oner{border:2px dashed #c99a00;background:#fff8dc;color:#6b5200}
+.slot.dolu{border:2px solid #a8301a;background:#fbe9e5;color:#a8301a}
+.slot.kapali{border:2px solid #d6d0c8;background:#ece8e2;color:#8a847d}
+.slot.early{border:1px solid #e4dfd8;background:#f6f3ef;color:#c9c3bb}
+.slot.on{outline:4px solid #171513;outline-offset:1px}
+.slot.bos.on{background:#1f6b3a;color:#fff}
+.say .saytxt{font-size:22px;font-weight:800;margin:6px 0 4px}
 details summary{font-weight:700;cursor:pointer;min-height:44px;line-height:44px}
 </style>
 </head>
@@ -119,7 +137,8 @@ var CONFIG = {
   BOARD_ID: '6b169143881a423c7565add9',
   APP_NAME: 'Selin Arama Ekrani',
   MAX_ATTEMPTS: 3,
-  OKU_VERSION: '2026-12-24b'
+  OKU_VERSION: '2026-12-24b',
+  RANDEVU_FROM: '2027-01-05'
 };
 
 var API = 'https://api.trello.com/1';
@@ -383,7 +402,7 @@ function rows(arr, showList, emptyMsg){
 }
 
 function tabsHtml(counts){
-  var t = [['oku', 'Önce oku', okuNew() ? 'Yeni' : 0], ['bugun', 'Bugün', counts.bugun], ['takip', 'Takipte', counts.takip], ['randevu', 'Randevular', counts.randevu], ['tum', 'Tümü', 0]];
+  var t = [['oku', 'Önce oku', okuNew() ? 'Yeni' : 0], ['bugun', 'Bugün', counts.bugun], ['takvim', 'Takvim', 0], ['takip', 'Takipte', counts.takip], ['randevu', 'Randevular', counts.randevu], ['tum', 'Tümü', 0]];
   var h = '<div class="tabs"><div class="wrap">';
   for (var i = 0; i < t.length; i++) h += '<button class="tab' + (S.tab === t[i][0] ? ' on' : '') + '" onclick="setTab(\'' + t[i][0] + '\')">' + t[i][1] + (t[i][2] ? '<b>' + t[i][2] + '</b>' : '') + '</button>';
   return h + '</div></div>';
@@ -418,6 +437,8 @@ function draw(){
     var oc = okuCard();
     if (!oc) h += '<div class="empty">Rehber kartı bulunamadı (📌 Rehber & Kurallar listesinde \u201c📘 Önce oku\u201d kartı). Muhittin Bey\'e haber ver.</div>';
     else h += '<div class="panel doc">' + mdDoc(oc.desc.replace(/^Kaynak:.*$/m, '')) + '</div><button class="big" onclick="setTab(\'bugun\')">Okudum, aramalara geç</button>';
+  } else if (S.tab === 'takvim'){
+    h += '<h2>Muhittin Bey\'in randevu takvimi</h2>' + drawCal();
   } else if (S.tab === 'takip'){
     h += '<h2>Santral / takipte ve karar vericiyle konuşulanlar</h2><p class="muted">Tarihe göre sıralı. En üstteki en acil.</p>' + rows(takip, true, 'Takipte firma yok.');
   } else if (S.tab === 'randevu'){
@@ -645,6 +666,180 @@ function save(){
     S.saving = false; drawCard();
     toast('Kaydedilemedi: ' + e.message + ' Notun duruyor, tekrar dene.', true);
   });
+}
+
+/* ---------- randevu takvimi (veri: 📌 Rehber listesindeki "📅" kartı) ---------- */
+var CAL_RE = /^\s*-?\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2})[:.](\d{2})\s*·\s*(Dolu|Önerildi|Kapalı)\s*(?:·\s*(.*?))?\s*$/;
+var GUNK = { 'pzt': 1, 'sal': 2, 'çar': 3, 'per': 4, 'cum': 5 };
+var AY = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+function calCard(){
+  for (var i = 0; i < S.cards.length; i++){ var c = S.cards[i]; if (c.idList === S.L.rehber && c.name.indexOf('📅') === 0) return c; }
+  return null;
+}
+function hm(t){ var m = /(\d{1,2})[:.](\d{2})/.exec(t); return m ? pad(parseInt(m[1], 10)) + ':' + m[2] : ''; }
+function calParse(desc){
+  var r = { times: [], weekly: {}, entries: [] }, lines = String(desc || '').split('\n');
+  for (var i = 0; i < lines.length; i++){
+    var ln = lines[i], m;
+    if (/^\s*Saatler\s*:/i.test(ln)){
+      var ts = ln.split(':').slice(1).join(':').split(',');
+      for (var j = 0; j < ts.length; j++){ var t = hm(ts[j]); if (t) r.times.push(t); }
+    } else if (/^\s*Her hafta kapalı\s*:/i.test(ln)){
+      var ws = ln.replace(/^[^:]*:/, '').split(',');
+      for (var k = 0; k < ws.length; k++){
+        var w = /([A-Za-zÇçŞşİıÖöÜüĞğ]{3})[a-zçşıöüğ]*\s+(\d{1,2}[:.]\d{2})/.exec(ws[k].trim());
+        if (w && GUNK[w[1].toLowerCase()]) r.weekly[GUNK[w[1].toLowerCase()] + ' ' + hm(w[2])] = true;
+      }
+    } else if ((m = CAL_RE.exec(ln))){
+      var nm = (m[5] || '').split(','), names = [];
+      for (var n = 0; n < nm.length; n++){ if (nm[n].trim()) names.push(nm[n].trim()); }
+      r.entries.push({ date: m[1], time: pad(parseInt(m[2], 10)) + ':' + m[3], st: m[4], names: names });
+    }
+  }
+  if (!r.times.length) r.times = ['10:00', '11:30', '14:00', '16:00'];
+  return r;
+}
+function calWrite(desc, entries){
+  var head = String(desc || '').split(/\n##\s*Kayıtlar[^\n]*/)[0].replace(/\s+$/, '');
+  entries.sort(function(a, b){ return (a.date + a.time) < (b.date + b.time) ? -1 : (a.date + a.time) > (b.date + b.time) ? 1 : 0; });
+  var out = [];
+  for (var i = 0; i < entries.length; i++){
+    var e = entries[i]; if (e.st !== 'Kapalı' && !e.names.length) continue;
+    out.push('- ' + e.date + ' ' + e.time + ' · ' + e.st + (e.names.length ? ' · ' + e.names.join(', ') : ''));
+  }
+  return head + '\n\n## Kayıtlar\n' + out.join('\n') + '\n';
+}
+function calFromDate(){ var d = parseLocal(CONFIG.RANDEVU_FROM, '00:00'); var t = startOfDay(new Date()); return d && d > t ? d : t; }
+function mondayOf(d){ var x = startOfDay(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function slotWord(date, time){ var d = parseLocal(date, time); return d.getDate() + ' ' + AY[d.getMonth()] + ' ' + GUN[d.getDay()] + ' ' + time.replace(':', '.'); }
+/* Bir saatin durumu: dolu > kapalı > önerildi > boş */
+function calSlot(cal, date, time){
+  var d = parseLocal(date, time), s = { st: 'Boş', names: [], manual: [], weekly: false, early: false, auto: [] };
+  if (d < calFromDate()) s.early = true;
+  for (var i = 0; i < cal.entries.length; i++){
+    var e = cal.entries[i]; if (e.date !== date || e.time !== time) continue;
+    s.manual.push(e);
+  }
+  var ti = cal.times.indexOf(time), end = d.getTime() + 90 * 60000;
+  if (ti >= 0 && ti < cal.times.length - 1) end = Math.min(end, parseLocal(date, cal.times[ti + 1]).getTime());
+  for (var j = 0; j < S.cards.length; j++){
+    var c = S.cards[j]; if (c.idList !== S.L.randevu || !c.due) continue;
+    var t = new Date(c.due).getTime(); if (t >= d.getTime() && t < end) s.auto.push(shortName(c).replace(/^\d+\s*·\s*/, ''));
+  }
+  if (cal.weekly[d.getDay() + ' ' + time]) s.weekly = true;
+  var by = function(st){ var n = []; for (var k = 0; k < s.manual.length; k++) if (s.manual[k].st === st) n = n.concat(s.manual[k].names.length ? s.manual[k].names : ['']); return n; };
+  var dolu = s.auto.concat(by('Dolu')), kap = by('Kapalı'), on = by('Önerildi');
+  if (dolu.length){ s.st = 'Dolu'; s.names = dolu; }
+  else if (s.weekly || kap.length){ s.st = 'Kapalı'; s.names = kap; }
+  else if (on.length){ s.st = 'Önerildi'; s.names = on; }
+  s.offered = on;
+  return s;
+}
+function drawCal(){
+  var cc = calCard();
+  if (!cc) return '<div class="empty">Takvim kartı bulunamadı (📌 Rehber & Kurallar listesinde \u201c📅 Randevu takvimi\u201d kartı). Muhittin Bey\'e haber ver.</div>';
+  var cal = calParse(cc.desc);
+  if (!S.calWeek) S.calWeek = mondayOf(calFromDate());
+  var mon = S.calWeek, fri = addDays(mon, 4), first = mondayOf(calFromDate());
+  var sel = S.calSel || [];
+  var h = '<div class="calnav"><button class="tbtn2"' + (mon <= first ? ' disabled' : '') + ' onclick="calWeekGo(-1)">‹ Önceki</button>' +
+    '<b>' + mon.getDate() + (mon.getMonth() !== fri.getMonth() ? ' ' + AY[mon.getMonth()] : '') + ' – ' + fri.getDate() + ' ' + AY[fri.getMonth()] + '</b>' +
+    '<button class="tbtn2" onclick="calWeekGo(1)">Sonraki ›</button></div>';
+  h += '<table class="cal"><tr><th></th>';
+  for (var d = 0; d < 5; d++){ var dd = addDays(mon, d); h += '<th>' + GUN[dd.getDay()] + '<small>' + dd.getDate() + ' ' + AY[dd.getMonth()] + '</small></th>'; }
+  h += '</tr>';
+  for (var t = 0; t < cal.times.length; t++){
+    var tm = cal.times[t];
+    h += '<tr><th class="tm">' + tm.replace(':', '.') + '</th>';
+    for (var e = 0; e < 5; e++){
+      var ds = ymd(addDays(mon, e)), s = calSlot(cal, ds, tm), key = ds + ' ' + tm;
+      var cls = s.early ? 'early' : { 'Boş': 'bos', 'Önerildi': 'oner', 'Dolu': 'dolu', 'Kapalı': 'kapali' }[s.st];
+      var on = sel.indexOf(key) >= 0 || S.calPick === key;
+      var lbl = s.early ? '—' : (s.st + (s.names.length && s.names[0] ? '<small>' + esc(s.names.join(', ')) + '</small>' : ''));
+      h += '<td><button class="slot ' + cls + (on ? ' on' : '') + '"' + (s.early ? ' disabled' : '') + ' onclick="calTap(\'' + key + '\')">' + lbl + '</button></td>';
+    }
+    h += '</tr>';
+  }
+  h += '</table><p class="muted">Boş: önerebilirsin · Önerildi: bir firmaya yazıldı, başkasına önerme · Dolu: randevu kesin · Kapalı: Muhittin Bey müsait değil. Boş bir ya da iki saate dokun.</p>';
+  if (sel.length){
+    var ss = sel.slice().sort(), w = [];
+    for (var i = 0; i < ss.length; i++){ var p = ss[i].split(' '); w.push(slotWord(p[0], p[1])); }
+    var say = w.length === 2 ? w[0] + ' mı uygun olur, yoksa ' + w[1] + ' mı?' : w[0] + ' uygun olur mu?';
+    h += '<div class="panel say"><div class="muted">Telefonda söyle:</div><div class="saytxt">\u201c' + esc(say) + '\u201d</div>' +
+      '<label for="c_firm">Bu saatleri hangi firmaya önerdin? (mailde yazdıysan da)</label><input id="c_firm" type="text" list="c_firms" value="' + esc(S.calFirm || '') + '" oninput="S.calFirm=this.value" placeholder="Ör. Altim">' + calFirmList() +
+      '<button class="big"' + (S.saving ? ' disabled' : '') + ' onclick="calMark(\'Önerildi\')">Önerildi olarak işaretle</button>' +
+      '<div class="two"><div><button class="big sec" onclick="S.calSel=[];draw()">Seçimi temizle</button></div><div><button class="big sec"' + (S.saving ? ' disabled' : '') + ' onclick="calMark(\'Kapalı\')">Saati kapat (Muhittin Bey)</button></div></div></div>';
+  } else if (S.calPick){
+    var pp = S.calPick.split(' '), sp = calSlot(cal, pp[0], pp[1]);
+    h += '<div class="panel"><b>' + esc(slotWord(pp[0], pp[1])) + ' · ' + esc(sp.st) + '</b>';
+    if (sp.auto.length) h += '<p class="muted">Randevu kartından: ' + esc(sp.auto.join(', ')) + '. Değiştirmek için firmanın kartındaki randevu tarihini değiştir.</p>';
+    if (sp.weekly) h += '<p class="muted">Bu saat her hafta kapalı.</p>';
+    for (var q = 0; q < sp.manual.length; q++){
+      var me = sp.manual[q];
+      if (!me.names.length) h += '<button class="big sec" onclick="calRemove(\'' + S.calPick + '\',\'' + me.st + '\',\'\')">' + (me.st === 'Kapalı' ? 'Saati aç' : 'Kaydı kaldır') + '</button>';
+      for (var r = 0; r < me.names.length; r++) h += '<button class="big sec" onclick="calRemove(\'' + S.calPick + '\',\'' + me.st + '\',' + esc(JSON.stringify(me.names[r])).replace(/"/g, '&quot;') + ')">' + esc(me.st + ': ' + me.names[r]) + ' · kaldır</button>';
+    }
+    if (sp.st !== 'Dolu' && !sp.weekly && !(sp.st === 'Kapalı')) h += '<button class="big sec" onclick="calMark(\'Kapalı\',[\'' + S.calPick + '\'])">Saati kapat (Muhittin Bey)</button>';
+    h += '<button class="big sec" onclick="S.calPick=null;draw()">Kapat</button></div>';
+  }
+  return h;
+}
+function calFirmList(){
+  var h = '<datalist id="c_firms">', seen = {};
+  for (var i = 0; i < S.cards.length; i++){
+    var c = S.cards[i]; if (!isWorkList(c.idList) && c.idList !== S.L.havuz) continue;
+    var n = shortName(c).replace(/^\d+\s*·\s*/, '').replace(/^[⚠️⛔\s]+/, ''); if (seen[n]) continue; seen[n] = 1;
+    h += '<option value="' + esc(n) + '">';
+  }
+  return h + '</datalist>';
+}
+function calWeekGo(n){ S.calWeek = addDays(S.calWeek, 7 * n); S.calSel = []; S.calPick = null; draw(); }
+function calTap(key){
+  var cc = calCard(); if (!cc) return;
+  var p = key.split(' '), s = calSlot(calParse(cc.desc), p[0], p[1]);
+  if (s.st === 'Boş'){
+    S.calPick = null; S.calSel = S.calSel || [];
+    var i = S.calSel.indexOf(key);
+    if (i >= 0) S.calSel.splice(i, 1);
+    else { if (S.calSel.length >= 2) S.calSel.shift(); S.calSel.push(key); }
+  } else { S.calSel = []; S.calPick = S.calPick === key ? null : key; }
+  draw();
+}
+/* Kartı Trello'dan taze okuyup değiştirir, sonra yazar (aynı anda iki kişi yazarsa kayıt kaybolmasın). */
+function calEdit(fn, okMsg){
+  var cc = calCard(); if (!cc || S.saving) return;
+  S.saving = true; draw();
+  api('GET', '/cards/' + cc.id, { fields: 'desc' }).then(function(fresh){
+    var cal = calParse(fresh.desc); fn(cal.entries);
+    return api('PUT', '/cards/' + cc.id, { desc: calWrite(fresh.desc, cal.entries) });
+  }).then(function(nc){
+    S.saving = false; if (nc) cc.desc = nc.desc;
+    S.calSel = []; S.calPick = null; toast(okMsg); draw();
+  }).catch(function(e){ S.saving = false; draw(); toast('Takvim kaydedilemedi: ' + e.message, true); });
+}
+function calMark(st, keys){
+  keys = keys || (S.calSel || []).slice();
+  var firm = (S.calFirm || '').trim();
+  if (st === 'Önerildi' && !firm){ toast('Firma adını yaz.', true); var el = $('c_firm'); if (el) el.focus(); return; }
+  calEdit(function(entries){
+    for (var i = 0; i < keys.length; i++){
+      var p = keys[i].split(' '), hit = null;
+      for (var j = 0; j < entries.length; j++){ var e = entries[j]; if (e.date === p[0] && e.time === p[1] && e.st === st) hit = e; }
+      if (!hit){ hit = { date: p[0], time: p[1], st: st, names: [] }; entries.push(hit); }
+      if (st === 'Önerildi' && hit.names.indexOf(firm) < 0) hit.names.push(firm);
+    }
+  }, st === 'Önerildi' ? 'Takvime yazıldı: ' + firm : 'Saat kapatıldı');
+  if (st === 'Önerildi') S.calFirm = '';
+}
+function calRemove(key, st, name){
+  var p = key.split(' ');
+  calEdit(function(entries){
+    for (var j = entries.length - 1; j >= 0; j--){
+      var e = entries[j]; if (e.date !== p[0] || e.time !== p[1] || e.st !== st) continue;
+      if (!name) entries.splice(j, 1);
+      else { var k = e.names.indexOf(name); if (k >= 0) e.names.splice(k, 1); if (!e.names.length) entries.splice(j, 1); }
+    }
+  }, 'Takvim güncellendi');
 }
 
 /* ---------- kurulum / giriş ---------- */
