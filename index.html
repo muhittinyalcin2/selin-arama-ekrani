@@ -239,6 +239,7 @@ var CODES = [
   { t: 'Ulaşılamadı (açan yok / müdür yok)', list: null, next: 'bd1', step: 'Ertesi iş günü farklı saatte ara', retry: true },
   { t: 'Santral: ad, e-posta, saat alındı', list: 'santral', next: 'bd1', step: 'Müdürü adıyla iste, verilen saatte ara' },
   { t: 'Yönlendirdi (ör. bakım müdürü)', list: 'santral', next: 'bd1', step: 'Yönlendirilen kişiyi adıyla ara, kimin yönlendirdiğini söyle' },
+  { t: 'Geri dönüş sağlayacaklar', list: 'santral', next: 'bd2', step: 'Dönüş olmazsa iki iş günü sonra ara, müdürü adıyla iste', note: 'Ne bırakıldı, kime? (ör. Muhittin Bey\'in numarası sekretere bırakıldı)' },
   { t: 'Yanlış numara', list: null, next: 'bd1', step: 'Doğru numarayı bul' },
   { t: 'Fabrika müdürü: saat verdi', list: 'karar', next: 'bd1', step: 'Tam o saatte ara, kişiyi adıyla iste' },
   { t: 'Fabrika müdürü: mail istedi', list: 'karar', next: 'bd2', step: 'Maili aynı gün at, iki iş günü sonra ara', msg: 'Mail isteyene' },
